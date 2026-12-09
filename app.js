@@ -48,103 +48,20 @@ function updateHUD() {
   canvas.setAttribute('aria-label', st.avatar ? 'Avatar decorativo de perfil' : 'Esqueleto 3D de la corredora en movimiento');
 }
 
-// Avatares decorativos 2D; 72 fotogramas offline por ciclo. No son datos de captura.
-const AV = { 1: { dir: 'avatar1v2', frames: null }, 2: { dir: 'avatar2v2', frames: null } };
+// Avatares decorativos: rig texturizado sobre la misma pose(t), sin reloj independiente.
+// La pierna R lejana se compone antes de la L cercana. No se cargan los WebP antiguos.
+const AV = {1: {rig: null}, 2: {rig: null}};
 const statusLabel = document.getElementById('rv-status');
 let avatarJob = null;
 
-function releaseFrame(frame) {
-  if (!frame) return;
-  if (typeof frame.close === 'function') frame.close();
-  else if (frame instanceof HTMLCanvasElement) { frame.width = 0; frame.height = 0; }
-}
-function releaseFrames(frames) {
-  if (frames) frames.forEach(releaseFrame);
-}
 function stopAvatarLoad() {
-  if (avatarJob) {
-    const job = avatarJob;
-    avatarJob = null;
-    job.controller.abort();
-    releaseFrames(job.frames);
-    job.frames = [];
-  }
-  for (const A of Object.values(AV)) {
-    releaseFrames(A.frames);
-    A.frames = null;
-  }
-}
-function checkJob(job) {
-  if (avatarJob !== job || job.controller.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
-}
-function validateManifest(m) {
-  if (!m || m.frames !== 72 || m.ext !== 'webp' || m.w !== 760 || m.h !== 780 ||
-      ![m.cycle, m.cx, m.g, m.stand].every(Number.isFinite) ||
-      m.cycle <= 0 || m.cx <= 0 || m.cx >= 1 || m.g <= 0 || m.g > 1 ||
-      m.stand <= 0 || m.stand > m.h) throw new Error('Manifiesto de avatar inválido');
-}
-async function getBlob(url, signal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + url);
-  return response.blob();
-}
-async function decodeFrame(blob, m) {
-  // Reducir solo la copia en memoria en móviles, nunca los WebP originales.
-  const mobile = matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
-  const factor = navigator.deviceMemory && navigator.deviceMemory <= 2 ? 0.5 : mobile ? 0.75 : 1;
-  const w = Math.round(m.w * factor), h = Math.round(m.h * factor);
-  if (typeof createImageBitmap === 'function') {
-    try {
-      return await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-    } catch (error) { /* Safari/otros: alternativa con canvas */ }
-  }
-  const url = URL.createObjectURL(blob);
-  try {
-    const image = new Image();
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = () => reject(new Error('WebP no decodificable'));
-      image.src = url;
-    });
-    const buffer = document.createElement('canvas');
-    buffer.width = w; buffer.height = h;
-    buffer.getContext('2d').drawImage(image, 0, 0, w, h);
-    image.removeAttribute('src');
-    return buffer;
-  } finally { URL.revokeObjectURL(url); }
+  if (avatarJob) { const job = avatarJob; avatarJob = null; job.controller.abort(); }
+  for (const A of Object.values(AV)) { AvatarRig.dispose(A.rig); A.rig = null; }
 }
 async function loadAvatar(n, job) {
-  const A = AV[n], signal = job.controller.signal;
-  const r = await fetch(A.dir + '/frames.json', { signal });
-  if (!r.ok) throw new Error('HTTP ' + r.status + ': manifiesto');
-  const m = await r.json();
-  checkJob(job); validateManifest(m);
-  let next = 0, loaded = 0;
-  job.frames = new Array(m.frames);
-  async function worker() {
-    while (true) {
-      checkJob(job);
-      const i = next++;
-      if (i >= m.frames) return;
-      const url = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.webp';
-      const blob = await getBlob(url, signal);
-      checkJob(job);
-      const frame = await decodeFrame(blob, m);
-      if (avatarJob !== job || signal.aborted) {
-        releaseFrame(frame);
-        throw new DOMException('Cancelado', 'AbortError');
-      }
-      job.frames[i] = frame;
-      loaded++;
-      // Actualizaciones limitadas del DOM/lector de pantalla.
-      if (loaded % 12 === 0 && loaded < m.frames) statusLabel.textContent = 'Cargando Avatar ' + n + ': ' + loaded + '/' + m.frames;
-    }
-  }
-  await Promise.all([worker(), worker(), worker()]);
-  checkJob(job);
-  Object.assign(A, m, { n: m.frames, frames: job.frames });
-  job.frames = [];
-  avatarJob = null;
+  const rig = await AvatarRig.load(n, job.controller.signal);
+  if (avatarJob !== job || job.controller.signal.aborted) { AvatarRig.dispose(rig); return; }
+  AV[n].rig = rig; avatarJob = null;
   statusLabel.textContent = '';
 }
 function setAvatar(n) {
@@ -165,7 +82,7 @@ function setAvatar(n) {
   st.yaw = VIEWS.Lateral[0]; st.pitch = VIEWS.Lateral[1]; st.auto = false; currentView = 'Lateral';
   updateHUD(); resize();
   statusLabel.textContent = 'Cargando Avatar ' + n + '…';
-  const job = { controller: new AbortController(), frames: [] };
+  const job = { controller: new AbortController() };
   avatarJob = job;
   loadAvatar(n, job).catch((error) => {
     if (avatarJob !== job) return;
@@ -189,65 +106,13 @@ function resize() {
   bgGrad = null;
 }
 window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
 resize();
 
-function addDisc(path, x, y, r) {
-  path.moveTo(x + r, y);
-  path.arc(x, y, r, 0, Math.PI * 2);
-}
-function addCapsule(path, ax, ay, bx, by, r1, r2 = r1) {
-  const dx = bx - ax, dy = by - ay;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len, ny = dx / len;
-  const a1x = ax + nx * r1, a1y = ay + ny * r1;
-  const a2x = ax - nx * r1, a2y = ay - ny * r1;
-  const b1x = bx + nx * r2, b1y = by + ny * r2;
-  const b2x = bx - nx * r2, b2y = by - ny * r2;
-  const angAB = Math.atan2(by - ay, bx - ax);
-  const angBA = angAB + Math.PI;
-  path.moveTo(a1x, a1y);
-  path.lineTo(b1x, b1y);
-  path.arc(bx, by, r2, angAB - Math.PI / 2, angAB + Math.PI / 2);
-  path.lineTo(a2x, a2y);
-  path.arc(ax, ay, r1, angBA - Math.PI / 2, angBA + Math.PI / 2);
-  path.closePath();
-}
-function buildNearLegMask(proj, scale) {
-  // En vista lateral el lado izquierdo (L) es el cercano a la cámara.
-  // Redibujamos esta pierna por encima para que oculte a la lejana (R) cuando se crucen.
-  const hip = cur[IX.hipL], knee = cur[IX.kneeL], ank = cur[IX.ankL], heel = cur[IX.heelL], toe = cur[IX.toeL];
-  const h = proj(hip[0], hip[1], hip[2]);
-  const k = proj(knee[0], knee[1], knee[2]);
-  const a = proj(ank[0], ank[1], ank[2]);
-  const he = proj(heel[0], heel[1], heel[2]);
-  const t = proj(toe[0], toe[1], toe[2]);
-  const mask = new Path2D();
-  const thighR = Math.max(8, scale * 42);
-  const shankR = Math.max(7, scale * 34);
-  const footR = Math.max(6, scale * 24);
-  addCapsule(mask, h[0], h[1], k[0], k[1], thighR, shankR);
-  addCapsule(mask, k[0], k[1], a[0], a[1], shankR, shankR * 0.92);
-  addCapsule(mask, a[0], a[1], t[0], t[1], footR * 0.9, footR);
-  addCapsule(mask, a[0], a[1], he[0], he[1], footR * 0.85, footR * 0.9);
-  addCapsule(mask, he[0], he[1], t[0], t[1], footR * 0.65, footR * 0.75);
-  addDisc(mask, h[0], h[1], thighR * 0.95);
-  addDisc(mask, k[0], k[1], shankR * 1.02);
-  addDisc(mask, a[0], a[1], footR * 1.05);
-  return mask;
-}
-function drawAvatarWithOcclusion(fr, dx, dy, dw, dh, proj, scale) {
-  ctx.drawImage(fr, dx, dy, dw, dh);
-  const mask = buildNearLegMask(proj, scale);
-  ctx.save();
-  ctx.clip(mask);
-  ctx.drawImage(fr, dx, dy, dw, dh);
-  ctx.restore();
-}
-
 function draw(now) {
-  const s = st; const dt = Math.max(0, Math.min(s.avatar ? 0.25 : 0.05, (now - last) / 1000)); last = now;
+  const s = st; const dt = Math.max(0, (now - last) / 1000); last = now;
   if (!s.paused && !document.hidden) s.t += dt * s.speed;
-  if (s.auto && !s.drag && !s.avatar) s.yaw += dt * 25;
+  if (s.auto && !s.drag && !s.avatar && !document.hidden) s.yaw += Math.min(dt, .05) * 25;
   pose(s.t, cur);
   frameNo++;
   // En modo avatar, si el dibujado va lento (móvil modesto), saltar fotogramas
@@ -281,18 +146,10 @@ function draw(now) {
   // shadow
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
   for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  if (s.avatar && AV[s.avatar].frames) {
-    // avatar: fotograma del bucle de carrera, anclado al suelo bajo la pelvis.
-    const A1 = AV[s.avatar];
-    const fr = A1.frames[Math.floor((s.t / A1.cycle) * A1.n) % A1.n];
-    const px = cur[IX.pelvis][0], py = cur[IX.pelvis][1];
-    const p0 = proj(px, py, 0);      // suelo
-    const p1 = proj(px, py, 1700);   // coronilla de pie
-    // Los fotogramas ya llevan el rebote y el apoyo del pie respecto al suelo (g = fila del suelo).
-    const k = Math.abs(p1[1] - p0[1]) / A1.stand;
-    const dw = A1.w * k, dh = A1.h * k;
-    const dx = p0[0] - A1.cx * dw, dy = p0[1] - A1.g * dh;
-    drawAvatarWithOcclusion(fr, dx, dy, dw, dh, proj, k);
+  if (s.avatar && AV[s.avatar].rig) {
+    // Proyección de los mismos 22 puntos usados en el modo esqueleto.
+    const P = Object.fromEntries(RUNNER.names.map((name, i) => [name, proj(...cur[i])]));
+    AvatarRig.draw(ctx, AV[s.avatar].rig, P, sc);
   } else {
     // Esqueleto también como vista provisional durante la carga del avatar.
     // segments sorted by depth (far first)

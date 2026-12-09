@@ -9,8 +9,9 @@ Visor 3D interactivo de una corredora, con datos reales de captura de movimiento
 - **Girar:** arrastra con un dedo (o el ratón) a derecha/izquierda para rodear la figura, y arriba/abajo para subir o bajar la cámara.
 - **Zoom:** pellizco con dos dedos, rueda del ratón o botones de zoom (0,5 a 4); disponible en todos los modos.
 - **Velocidad:** botones grandes **+** y **−** sobre la imagen; también velocidades fijas (x0,1 a x1) y pausa. Giro automático solo en modo esqueleto.
-- **Avatar 1 / Avatar 2:** las dos ilustraciones limpias de perfil que aportó Manu (hombre y mujer), recortadas sin fondo y deformadas hueso a hueso con los ángulos reales del mocap en vista lateral. Se generan offline en 72 fotogramas por ciclo de zancada (carpetas `avatar1v2/` y `avatar2v2/`, WebP con transparencia y `frames.json`). La vista lateral queda fija; se mantienen zoom, velocidad y pausa. Pulsar el mismo avatar otra vez o Esqueleto restaura la cámara anterior, incluso durante la carga. El avatar es decorativo, no dato de captura.
-- **Carga:** se carga únicamente el avatar elegido, con tres solicitudes concurrentes y cancelación al cambiar de modo. Se muestra el esqueleto lateral mientras se prepara la secuencia; si hay un error se recupera el esqueleto y se puede reintentar. En móvil se reduce la resolución de la copia en memoria (75 %, o 50 % si el navegador informa de 2 GB de RAM o menos); los archivos originales y los 72 fotogramas no cambian. Esto puede reducir la nitidez con zoom alto.
+- **Avatar 1 / Avatar 2:** ilustraciones de perfil de Manu con piezas texturizadas en `rig-assets/`. `avatar-rig.js` usa directamente los 22 puntos interpolados de `pose(t)` y la proyección lateral del visor. Las extremidades derechas se dibujan detrás y las izquierdas delante; no hay ciclo decorativo independiente. Solo se eleva gráficamente la cabeza y se ajusta el cuello, sin modificar los datos. La vista lateral queda fija; se mantienen zoom, velocidad y pausa. Pulsa el mismo avatar otra vez o Esqueleto para recuperar la cámara anterior. Los avatares son decorativos, no dato de captura.
+- **Carga:** se cargan únicamente las 11 texturas del avatar seleccionado y su manifiesto, con cancelación y retorno al esqueleto si falla. Los antiguos WebP se conservan como respaldo, sin cargarse en este modo.
+- **Tiempo:** un reloj común de tiempo transcurrido para ambas representaciones; el bucle consta de 273 muestras a 125 Hz (2,184 s). El render puede omitir imágenes en un dispositivo lento, pero no cambia la velocidad de la simulación. La pestaña oculta no acumula tiempo.
 
 ## Datos
 
@@ -26,4 +27,4 @@ izquierda calculadas/estimadas (la página lo detalla).
 ## Técnica
 
 Sin librerías: `index.html` + `app.js` (renderer 3D propio sobre canvas 2D) +
-`runner-data.js` (datos). Nada se envía desde la página.
+`runner-data.js` (datos) + `avatar-rig.js` (capas y deformación 2D). Nada se envía desde la página.
