@@ -47,38 +47,27 @@ function updateHUD() {
 }
 
 // Avatares: en modo avatar la vista queda fija en Lateral (a petición del usuario).
-// Avatar 1: bucle de carrera por fotogramas (del vídeo que envió Manu), sincronizado
-// con el ciclo de zancada del mocap (0,704 s a x1). Sustituye al recorte por piezas,
-// que se veía mal.
-// Avatar 2: ilustración 2D recortada en piezas que siguen cada hueso del esqueleto.
+// Avatar 1 y Avatar 2: bucles de carrera por fotogramas (de los vídeos que envió Manu;
+// al 2 se le quitó la cinta de correr), sincronizados con el ciclo de zancada del
+// mocap (0,704 s a x1). Sustituyen al recorte por piezas, que se veía mal.
 const AV = {
-  1: { dir: 'avatar1run', sprite: true, frames: null, n: 0, cycle: 0.704, cx: 0.5, loading: false },
-  2: { dir: 'avatar2', parts: null, loading: false },
+  1: { dir: 'avatar1run', frames: null, n: 0, cycle: 0.704, cx: 0.5, loading: false },
+  2: { dir: 'avatar2run', frames: null, n: 0, cycle: 0.704, cx: 0.5, loading: false },
 };
 function loadAvatar(n, done) {
   const A = AV[n];
-  if (A.parts || A.frames) { done(true); return; }
+  if (A.frames) { done(true); return; }
   if (A.loading) return;
   A.loading = true;
-  if (A.sprite) {
-    fetch(A.dir + '/frames.json').then((r) => r.json()).then((man) => {
-      A.cycle = man.cycle; A.cx = man.cx || 0.5; A.n = man.frames;
-      return Promise.all(Array.from({ length: man.frames }, (x, i) => new Promise((res, rej) => {
-        const img = new Image();
-        img.onload = () => res(img);
-        img.onerror = rej;
-        img.src = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.png';
-      })));
-    }).then((frames) => { A.frames = frames; A.loading = false; done(true); })
-      .catch(() => { A.loading = false; done(false); });
-    return;
-  }
-  fetch(A.dir + '/parts.json').then((r) => r.json()).then((man) => Promise.all(man.parts.map((p) => new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => res({ img, p1: p.p1, p2: p.p2, j1: p.j1, j2: p.j2 });
-    img.onerror = rej;
-    img.src = p.file;
-  })))).then((parts) => { A.parts = parts; A.loading = false; done(true); })
+  fetch(A.dir + '/frames.json').then((r) => r.json()).then((man) => {
+    A.cycle = man.cycle; A.cx = man.cx || 0.5; A.n = man.frames;
+    return Promise.all(Array.from({ length: man.frames }, (x, i) => new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.png';
+    })));
+  }).then((frames) => { A.frames = frames; A.loading = false; done(true); })
     .catch(() => { A.loading = false; done(false); });
 }
 function setAvatar(n) {
@@ -147,10 +136,9 @@ function draw(now) {
   // shadow
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
   for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  const avParts = s.avatar ? AV[s.avatar].parts : null;
-  if (s.avatar === 1 && AV[1].frames) {
-    // Avatar 1: fotograma del bucle de carrera, anclado al suelo bajo la pelvis.
-    const A1 = AV[1];
+  if (s.avatar && AV[s.avatar].frames) {
+    // avatar: fotograma del bucle de carrera, anclado al suelo bajo la pelvis.
+    const A1 = AV[s.avatar];
     const fr = A1.frames[Math.floor((s.t / A1.cycle) * A1.n) % A1.n];
     const px = cur[IX.pelvis][0], py = cur[IX.pelvis][1];
     const p0 = proj(px, py, 0);      // suelo
@@ -158,21 +146,8 @@ function draw(now) {
     const k = Math.abs(p1[1] - p0[1]) / fr.height;
     const dw = fr.width * k, dh = fr.height * k;
     ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] - dh, dw, dh);
-  } else if (avParts) {
-    // avatar mode: one textured piece per bone, far to near
-    const ap = avParts.map((p) => { const A = cur[IX[p.j1]], B = cur[IX[p.j2]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { p, a, b, z: (a[2] + b[2]) / 2 }; });
-    ap.sort((m, n) => n.z - m.z);
-    for (const it of ap) {
-      const { p, a, b } = it;
-      const dImg = Math.hypot(p.p2[0] - p.p1[0], p.p2[1] - p.p1[1]);
-      const dScr = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (dScr < 0.01) continue;
-      const k = dScr / dImg;
-      const th = Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(p.p2[1] - p.p1[1], p.p2[0] - p.p1[0]);
-      ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(th); ctx.scale(k, k);
-      ctx.drawImage(p.img, -p.p1[0], -p.p1[1]);
-      ctx.restore();
-    }
+  } else if (s.avatar) {
+    // cargando los fotogramas del avatar: no dibujar nada más
   } else {
     // segments sorted by depth (far first)
     const items = SEGS.map(([p, q, side]) => { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { a, b, side, z: (a[2] + b[2]) / 2 }; });
