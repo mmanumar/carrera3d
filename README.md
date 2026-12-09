@@ -9,6 +9,7 @@ Visor 3D interactivo de una corredora, con datos reales de captura de movimiento
 - **Girar:** arrastra con un dedo (o el ratón) a derecha/izquierda para rodear la figura, y arriba/abajo para subir o bajar la cámara.
 - **Zoom:** pellizco con dos dedos (abrir acerca, cerrar aleja); rueda del ratón en ordenador.
 - **Velocidad:** botones grandes **+** y **−** sobre la imagen; también velocidades fijas (x0,1 a Real), pausa y giro automático.
+- **Avatar:** el botón «Avatar» viste al esqueleto con una ilustración 2D recortada en piezas (carpeta `avatar/`) que siguen a cada hueso; «Esqueleto» vuelve a las líneas. El avatar es decorativo, no dato de captura.
 
 ## Datos
 

@@ -22,7 +22,7 @@ function pose(t, out) {
   for (let k = 0; k < a.length; k++) for (let c = 0; c < 3; c++) out[k][c] = (a[k][c] + (b[k][c] - a[k][c]) * w) * u;
 }
 
-const st = { yaw: 38, pitch: 14, speed: 0.25, paused: false, auto: false, t: 0, drag: false, lx: 0, ly: 0, zoom: 1 };
+const st = { yaw: 38, pitch: 14, speed: 0.25, paused: false, auto: false, t: 0, drag: false, lx: 0, ly: 0, zoom: 1, avatar: false };
 let currentView = '3/4';
 
 const wrap = document.getElementById('rv-wrap');
@@ -40,6 +40,25 @@ function updateHUD() {
   document.getElementById('btn-pausa').setAttribute('aria-pressed', String(st.paused));
   document.getElementById('btn-pausa').textContent = st.paused ? 'Seguir' : 'Pausa';
   document.getElementById('btn-auto').setAttribute('aria-pressed', String(st.auto));
+  const ba = document.getElementById('btn-avatar');
+  ba.setAttribute('aria-pressed', String(st.avatar));
+  ba.textContent = st.avatar ? 'Esqueleto' : 'Avatar';
+}
+
+// Avatar: ilustración 2D recortada en piezas que siguen cada hueso del esqueleto.
+let avatarParts = null;
+let avatarLoading = false;
+function loadAvatar(done) {
+  if (avatarParts) { done(true); return; }
+  if (avatarLoading) return;
+  avatarLoading = true;
+  fetch('avatar/parts.json').then((r) => r.json()).then((man) => Promise.all(man.parts.map((p) => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res({ img, p1: p.p1, p2: p.p2, j1: p.j1, j2: p.j2 });
+    img.onerror = rej;
+    img.src = p.file;
+  })))).then((parts) => { avatarParts = parts; avatarLoading = false; done(true); })
+    .catch(() => { avatarParts = null; avatarLoading = false; done(false); });
 }
 
 const cur = RUNNER.f[0].map(() => [0, 0, 0]);
@@ -85,19 +104,36 @@ function draw(now) {
   // shadow
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
   for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  // segments sorted by depth (far first)
-  const items = SEGS.map(([p, q, side]) => { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { a, b, side, z: (a[2] + b[2]) / 2 }; });
-  items.sort((m, n) => n.z - m.z);
-  for (const it of items) {
-    ctx.strokeStyle = COL[it.side]; ctx.lineWidth = 5.5 * (it.a[3] + it.b[3]) / 2 * Math.min(1.2, W / 420);
-    ctx.beginPath(); ctx.moveTo(it.a[0], it.a[1]); ctx.lineTo(it.b[0], it.b[1]); ctx.stroke();
+  if (st.avatar && avatarParts) {
+    // avatar mode: one textured piece per bone, far to near
+    const ap = avatarParts.map((p) => { const A = cur[IX[p.j1]], B = cur[IX[p.j2]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { p, a, b, z: (a[2] + b[2]) / 2 }; });
+    ap.sort((m, n) => n.z - m.z);
+    for (const it of ap) {
+      const { p, a, b } = it;
+      const dImg = Math.hypot(p.p2[0] - p.p1[0], p.p2[1] - p.p1[1]);
+      const dScr = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (dScr < 0.01) continue;
+      const k = dScr / dImg;
+      const th = Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(p.p2[1] - p.p1[1], p.p2[0] - p.p1[0]);
+      ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(th); ctx.scale(k, k);
+      ctx.drawImage(p.img, -p.p1[0], -p.p1[1]);
+      ctx.restore();
+    }
+  } else {
+    // segments sorted by depth (far first)
+    const items = SEGS.map(([p, q, side]) => { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { a, b, side, z: (a[2] + b[2]) / 2 }; });
+    items.sort((m, n) => n.z - m.z);
+    for (const it of items) {
+      ctx.strokeStyle = COL[it.side]; ctx.lineWidth = 5.5 * (it.a[3] + it.b[3]) / 2 * Math.min(1.2, W / 420);
+      ctx.beginPath(); ctx.moveTo(it.a[0], it.a[1]); ctx.lineTo(it.b[0], it.b[1]); ctx.stroke();
+    }
+    // joints
+    const jn = ['hipR', 'hipL', 'kneeR', 'kneeL', 'ankR', 'ankL', 'shR', 'shL', 'elR', 'elL', 'wrR', 'wrL'];
+    const js = jn.map((n) => { const A = cur[IX[n]]; const p = proj(A[0], A[1], A[2]); return { p, c: n.endsWith('R') ? COL.R : COL.L }; }).sort((m, n) => n.p[2] - m.p[2]);
+    for (const j of js) { ctx.fillStyle = j.c; ctx.strokeStyle = '#0d1015'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(j.p[0], j.p[1], 4.2 * j.p[3], 0, 7); ctx.fill(); ctx.stroke(); }
+    // head
+    { const A = cur[IX.head]; const p = proj(A[0], A[1], A[2]); ctx.strokeStyle = COL.C; ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(233,237,242,0.10)'; ctx.beginPath(); ctx.arc(p[0], p[1], 95 * sc * p[3], 0, 7); ctx.fill(); ctx.stroke(); }
   }
-  // joints
-  const jn = ['hipR', 'hipL', 'kneeR', 'kneeL', 'ankR', 'ankL', 'shR', 'shL', 'elR', 'elL', 'wrR', 'wrL'];
-  const js = jn.map((n) => { const A = cur[IX[n]]; const p = proj(A[0], A[1], A[2]); return { p, c: n.endsWith('R') ? COL.R : COL.L }; }).sort((m, n) => n.p[2] - m.p[2]);
-  for (const j of js) { ctx.fillStyle = j.c; ctx.strokeStyle = '#0d1015'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(j.p[0], j.p[1], 4.2 * j.p[3], 0, 7); ctx.fill(); ctx.stroke(); }
-  // head
-  { const A = cur[IX.head]; const p = proj(A[0], A[1], A[2]); ctx.strokeStyle = COL.C; ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(233,237,242,0.10)'; ctx.beginPath(); ctx.arc(p[0], p[1], 95 * sc * p[3], 0, 7); ctx.fill(); ctx.stroke(); }
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
@@ -135,4 +171,8 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
 document.getElementById('btn-pausa').addEventListener('click', () => { st.paused = !st.paused; updateHUD(); });
 document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => { st.speed = parseFloat(b.dataset.speed); updateHUD(); }));
 document.getElementById('btn-auto').addEventListener('click', () => { st.auto = !st.auto; updateHUD(); });
+document.getElementById('btn-avatar').addEventListener('click', () => {
+  if (st.avatar) { st.avatar = false; updateHUD(); return; }
+  loadAvatar((ok) => { st.avatar = ok; updateHUD(); });
+});
 updateHUD();
