@@ -32,7 +32,7 @@ const ctx = canvas.getContext('2d');
 const speedLabel = document.getElementById('rv-speed');
 
 function fmtSpeed() {
-  return st.paused ? 'pausa' : 'x' + st.speed.toFixed(2).replace(/0$/, '');
+  return st.paused ? 'pausa' : 'x' + Number(st.speed.toFixed(2)).toLocaleString('es-ES');
 }
 function updateHUD() {
   speedLabel.textContent = fmtSpeed();
@@ -43,45 +43,135 @@ function updateHUD() {
   document.getElementById('btn-auto').setAttribute('aria-pressed', String(st.auto));
   document.getElementById('btn-av1').setAttribute('aria-pressed', String(st.avatar === 1));
   document.getElementById('btn-av2').setAttribute('aria-pressed', String(st.avatar === 2));
+  document.getElementById('btn-skeleton').setAttribute('aria-pressed', String(st.avatar === 0));
   wrap.classList.toggle('avatar-on', st.avatar !== 0);
+  canvas.setAttribute('aria-label', st.avatar ? 'Avatar decorativo de perfil' : 'Esqueleto 3D de la corredora en movimiento');
 }
 
-// Avatares: en modo avatar la vista queda fija en Lateral (a petición del usuario).
-// Avatar 1 y Avatar 2: las dos ilustraciones limpias de perfil que envió Manu, recortadas
-// sin fondo y deformadas hueso a hueso con los ángulos reales del mocap (vista lateral).
-// 72 fotogramas por ciclo de zancada (0,716 s a x1), generados con un script offline.
-const AV = {
-  1: { dir: 'avatar1v2', frames: null, n: 0, cycle: 0.716, cx: 0.43, g: 0.955, w: 760, h: 780, stand: 684, loading: false },
-  2: { dir: 'avatar2v2', frames: null, n: 0, cycle: 0.716, cx: 0.43, g: 0.955, w: 760, h: 780, stand: 683, loading: false },
-};
-function loadAvatar(n, done) {
-  const A = AV[n];
-  if (A.frames) { done(true); return; }
-  if (A.loading) return;
-  A.loading = true;
-  fetch(A.dir + '/frames.json').then((r) => r.json()).then((man) => {
-    A.cycle = man.cycle; A.cx = man.cx; A.g = man.g; A.w = man.w; A.h = man.h; A.stand = man.stand; A.n = man.frames;
-    return Promise.all(Array.from({ length: man.frames }, (x, i) => new Promise((res, rej) => {
-      const img = new Image();
-      img.onload = () => res(img);
-      img.onerror = rej;
-      img.src = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.webp';
-    })));
-  }).then((frames) => { A.frames = frames; A.loading = false; done(true); })
-    .catch(() => { A.loading = false; done(false); });
+// Avatares decorativos 2D; 72 fotogramas offline por ciclo. No son datos de captura.
+const AV = { 1: { dir: 'avatar1v2', frames: null }, 2: { dir: 'avatar2v2', frames: null } };
+const statusLabel = document.getElementById('rv-status');
+let avatarJob = null;
+
+function releaseFrame(frame) {
+  if (!frame) return;
+  if (typeof frame.close === 'function') frame.close();
+  else if (frame instanceof HTMLCanvasElement) { frame.width = 0; frame.height = 0; }
+}
+function releaseFrames(frames) {
+  if (frames) frames.forEach(releaseFrame);
+}
+function stopAvatarLoad() {
+  if (avatarJob) {
+    const job = avatarJob;
+    avatarJob = null;
+    job.controller.abort();
+    releaseFrames(job.frames);
+    job.frames = [];
+  }
+  for (const A of Object.values(AV)) {
+    releaseFrames(A.frames);
+    A.frames = null;
+  }
+}
+function checkJob(job) {
+  if (avatarJob !== job || job.controller.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+}
+function validateManifest(m) {
+  if (!m || m.frames !== 72 || m.ext !== 'webp' || m.w !== 760 || m.h !== 780 ||
+      ![m.cycle, m.cx, m.g, m.stand].every(Number.isFinite) ||
+      m.cycle <= 0 || m.cx <= 0 || m.cx >= 1 || m.g <= 0 || m.g > 1 ||
+      m.stand <= 0 || m.stand > m.h) throw new Error('Manifiesto de avatar inválido');
+}
+async function getBlob(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + url);
+  return response.blob();
+}
+async function decodeFrame(blob, m) {
+  // Reducir solo la copia en memoria en móviles, nunca los WebP originales.
+  const mobile = matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
+  const factor = navigator.deviceMemory && navigator.deviceMemory <= 2 ? 0.5 : mobile ? 0.75 : 1;
+  const w = Math.round(m.w * factor), h = Math.round(m.h * factor);
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    } catch (error) { /* Safari/otros: alternativa con canvas */ }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('WebP no decodificable'));
+      image.src = url;
+    });
+    const buffer = document.createElement('canvas');
+    buffer.width = w; buffer.height = h;
+    buffer.getContext('2d').drawImage(image, 0, 0, w, h);
+    image.removeAttribute('src');
+    return buffer;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function loadAvatar(n, job) {
+  const A = AV[n], signal = job.controller.signal;
+  const r = await fetch(A.dir + '/frames.json', { signal });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ': manifiesto');
+  const m = await r.json();
+  checkJob(job); validateManifest(m);
+  let next = 0, loaded = 0;
+  job.frames = new Array(m.frames);
+  async function worker() {
+    while (true) {
+      checkJob(job);
+      const i = next++;
+      if (i >= m.frames) return;
+      const url = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.webp';
+      const blob = await getBlob(url, signal);
+      checkJob(job);
+      const frame = await decodeFrame(blob, m);
+      if (avatarJob !== job || signal.aborted) {
+        releaseFrame(frame);
+        throw new DOMException('Cancelado', 'AbortError');
+      }
+      job.frames[i] = frame;
+      loaded++;
+      // Actualizaciones limitadas del DOM/lector de pantalla.
+      if (loaded % 12 === 0 && loaded < m.frames) statusLabel.textContent = 'Cargando Avatar ' + n + ': ' + loaded + '/' + m.frames;
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  checkJob(job);
+  Object.assign(A, m, { n: m.frames, frames: job.frames });
+  job.frames = [];
+  avatarJob = null;
+  statusLabel.textContent = '';
 }
 function setAvatar(n) {
-  if (st.avatar === n) { // volver al esqueleto
+  if (n === st.avatar) n = 0;
+  stopAvatarLoad();
+  statusLabel.textContent = '';
+  resetPointers();
+  if (!n) {
     st.avatar = 0;
-    if (savedView) { st.yaw = savedView.yaw; st.pitch = savedView.pitch; st.auto = savedView.auto; currentView = savedView.view; savedView = null; }
+    if (savedView) {
+      st.yaw = savedView.yaw; st.pitch = savedView.pitch; st.auto = savedView.auto;
+      currentView = savedView.view; savedView = null;
+    }
     updateHUD(); resize(); return;
   }
-  loadAvatar(n, (ok) => {
-    if (!ok) { st.avatar = 0; updateHUD(); return; }
-    if (!savedView && st.avatar === 0) savedView = { yaw: st.yaw, pitch: st.pitch, auto: st.auto, view: currentView };
-    st.avatar = n;
-    st.yaw = VIEWS.Lateral[0]; st.pitch = VIEWS.Lateral[1]; st.auto = false; currentView = 'Lateral';
-    updateHUD(); resize();
+  if (!savedView) savedView = { yaw: st.yaw, pitch: st.pitch, auto: st.auto, view: currentView };
+  st.avatar = n;
+  st.yaw = VIEWS.Lateral[0]; st.pitch = VIEWS.Lateral[1]; st.auto = false; currentView = 'Lateral';
+  updateHUD(); resize();
+  statusLabel.textContent = 'Cargando Avatar ' + n + '…';
+  const job = { controller: new AbortController(), frames: [] };
+  avatarJob = job;
+  loadAvatar(n, job).catch((error) => {
+    if (avatarJob !== job) return;
+    console.warn('Avatar ' + n, error);
+    setAvatar(0);
+    statusLabel.textContent = 'No se pudo cargar Avatar ' + n + '. Pulsa su botón para reintentar.';
   });
 }
 
@@ -93,15 +183,17 @@ let drawCost = 8; let frameNo = 0;
 function resize() {
   const r = wrap.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio || 1, st.avatar ? 1.5 : 2);
   W = r.width; H = Math.max(320, Math.min(560, Math.round(r.width * 1.05)));
-  canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bw = Math.max(1, Math.round(W * dpr)), bh = Math.max(1, Math.round(H * dpr));
+  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+  canvas.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   bgGrad = null;
 }
 window.addEventListener('resize', resize);
 resize();
 
 function draw(now) {
-  const s = st; const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!s.paused) s.t += dt * s.speed;
+  const s = st; const dt = Math.max(0, Math.min(s.avatar ? 0.25 : 0.05, (now - last) / 1000)); last = now;
+  if (!s.paused && !document.hidden) s.t += dt * s.speed;
   if (s.auto && !s.drag && !s.avatar) s.yaw += dt * 25;
   pose(s.t, cur);
   frameNo++;
@@ -147,9 +239,8 @@ function draw(now) {
     const k = Math.abs(p1[1] - p0[1]) / A1.stand;
     const dw = A1.w * k, dh = A1.h * k;
     ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] - A1.g * dh, dw, dh);
-  } else if (s.avatar) {
-    // cargando los fotogramas del avatar: no dibujar nada más
   } else {
+    // Esqueleto también como vista provisional durante la carga del avatar.
     // segments sorted by depth (far first)
     const items = SEGS.map(([p, q, side]) => { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { a, b, side, z: (a[2] + b[2]) / 2 }; });
     items.sort((m, n) => n.z - m.z);
@@ -169,29 +260,53 @@ function draw(now) {
 }
 requestAnimationFrame(draw);
 
-// Gestures: one finger rotates (solo en modo esqueleto), two fingers pinch-zoom, wheel zooms
+// Gestos: rotación solo en esqueleto, zoom en todos los modos.
 const ptrs = new Map();
 let pinch = 0;
+function setZoom(value) { st.zoom = Math.max(0.5, Math.min(4, value)); }
+function resetPointers() {
+  const ids = [...ptrs.keys()];
+  ptrs.clear(); pinch = 0; st.drag = false;
+  for (const id of ids) {
+    try { if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id); } catch (_) { /* ya liberado */ }
+  }
+}
 const dist = () => { const v = Array.from(ptrs.values()); return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); };
+function rebasePointers() {
+  pinch = ptrs.size === 2 ? dist() : 0;
+  st.drag = ptrs.size === 1 && !st.avatar;
+  if (st.drag) { const p = ptrs.values().next().value; st.lx = p.x; st.ly = p.y; }
+}
 canvas.addEventListener('pointerdown', (e) => {
-  const s = st; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer not capturable */ }
-  if (!s.avatar) { currentView = ''; updateHUD(); }
-  if (ptrs.size === 1) { s.drag = true; s.lx = e.clientX; s.ly = e.clientY; } else if (ptrs.size === 2) { s.drag = false; pinch = dist(); }
+  if (ptrs.size >= 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* captura no disponible */ }
+  rebasePointers();
 });
 canvas.addEventListener('pointermove', (e) => {
   const s = st; if (!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 2) { const d = dist(); if (pinch > 0 && d > 0) s.zoom = Math.max(0.5, Math.min(4, s.zoom * d / pinch)); pinch = d; return; }
+  if (ptrs.size === 2) { const d = dist(); if (pinch > 0 && d > 0) setZoom(s.zoom * d / pinch); pinch = d; return; }
   if (!s.drag || s.avatar) return;
-  s.yaw += (e.clientX - s.lx) * 0.5; s.pitch = Math.max(-5, Math.min(89, s.pitch + (e.clientY - s.ly) * 0.4)); s.lx = e.clientX; s.ly = e.clientY;
+  const dx = e.clientX - s.lx, dy = e.clientY - s.ly;
+  if (!dx && !dy) return;
+  if (currentView) { currentView = ''; updateHUD(); }
+  s.yaw += dx * 0.5; s.pitch = Math.max(-5, Math.min(89, s.pitch + dy * 0.4)); s.lx = e.clientX; s.ly = e.clientY;
 });
 const pointerUp = (e) => {
-  const s = st; ptrs.delete(e.pointerId); pinch = 0; s.drag = false;
-  if (ptrs.size === 1) { const p = Array.from(ptrs.values())[0]; s.drag = true; s.lx = p.x; s.ly = p.y; }
+  if (!ptrs.delete(e.pointerId)) return;
+  rebasePointers();
 };
 canvas.addEventListener('pointerup', pointerUp);
 canvas.addEventListener('pointercancel', pointerUp);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); st.zoom = Math.max(0.5, Math.min(4, st.zoom * Math.exp(-e.deltaY * 0.002))); }, { passive: false });
+canvas.addEventListener('lostpointercapture', pointerUp);
+window.addEventListener('blur', resetPointers);
+document.addEventListener('visibilitychange', () => { last = performance.now(); resetPointers(); });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1);
+  setZoom(st.zoom * Math.exp(-dy * 0.002));
+}, { passive: false });
 
 // Buttons
 document.getElementById('btn-minus').addEventListener('click', () => { st.speed = Math.max(0.03, st.speed / 1.25); updateHUD(); });
@@ -205,4 +320,8 @@ document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('cli
 document.getElementById('btn-auto').addEventListener('click', () => { if (st.avatar) return; st.auto = !st.auto; updateHUD(); });
 document.getElementById('btn-av1').addEventListener('click', () => setAvatar(1));
 document.getElementById('btn-av2').addEventListener('click', () => setAvatar(2));
+document.getElementById('btn-skeleton').addEventListener('click', () => setAvatar(0));
+document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(st.zoom / 1.25));
+document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(st.zoom * 1.25));
+document.getElementById('btn-zoom-reset').addEventListener('click', () => setZoom(1));
 updateHUD();
