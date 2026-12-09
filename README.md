@@ -9,7 +9,7 @@ Visor 3D interactivo de una corredora, con datos reales de captura de movimiento
 - **Girar:** arrastra con un dedo (o el ratón) a derecha/izquierda para rodear la figura, y arriba/abajo para subir o bajar la cámara.
 - **Zoom:** pellizco con dos dedos (abrir acerca, cerrar aleja); rueda del ratón en ordenador.
 - **Velocidad:** botones grandes **+** y **−** sobre la imagen; también velocidades fijas (x0,1 a Real), pausa y giro automático.
-- **Avatar 1 / Avatar 2:** visten al esqueleto con una ilustración 2D recortada en piezas (carpetas `avatar1/` y `avatar2/`) que siguen a cada hueso; pulsar el mismo botón otra vez vuelve a las líneas. Con avatar la vista queda fija en Lateral (el dibujo es una lámina plana y al girar se movía raro); se mantienen zoom y velocidad. El avatar es decorativo, no dato de captura.
+- **Avatar 1 / Avatar 2:** las dos ilustraciones limpias de perfil que aportó Manu (hombre y mujer), recortadas sin fondo y deformadas hueso a hueso con los ángulos reales del mocap en vista lateral. Se generan offline en 72 fotogramas por ciclo de zancada (carpetas `avatar1v2/` y `avatar2v2/`, WebP con transparencia y `frames.json`). Pulsar el mismo botón otra vez vuelve a las líneas. Con avatar la vista queda fija en Lateral; se mantienen zoom, velocidad y pausa. El avatar es decorativo, no dato de captura.
 
 ## Datos
 

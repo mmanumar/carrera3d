@@ -47,12 +47,12 @@ function updateHUD() {
 }
 
 // Avatares: en modo avatar la vista queda fija en Lateral (a petición del usuario).
-// Avatar 1 y Avatar 2: bucles de carrera por fotogramas (de los vídeos que envió Manu;
-// al 2 se le quitó la cinta de correr), sincronizados con el ciclo de zancada del
-// mocap (0,704 s a x1). Sustituyen al recorte por piezas, que se veía mal.
+// Avatar 1 y Avatar 2: las dos ilustraciones limpias de perfil que envió Manu, recortadas
+// sin fondo y deformadas hueso a hueso con los ángulos reales del mocap (vista lateral).
+// 72 fotogramas por ciclo de zancada (0,716 s a x1), generados con un script offline.
 const AV = {
-  1: { dir: 'avatar1run', frames: null, n: 0, cycle: 0.704, cx: 0.5, dy: 0, loading: false },
-  2: { dir: 'avatar2run', frames: null, n: 0, cycle: 0.704, cx: 0.5, dy: 0, loading: false },
+  1: { dir: 'avatar1v2', frames: null, n: 0, cycle: 0.716, cx: 0.43, g: 0.955, w: 760, h: 780, stand: 684, loading: false },
+  2: { dir: 'avatar2v2', frames: null, n: 0, cycle: 0.716, cx: 0.43, g: 0.955, w: 760, h: 780, stand: 683, loading: false },
 };
 function loadAvatar(n, done) {
   const A = AV[n];
@@ -60,12 +60,12 @@ function loadAvatar(n, done) {
   if (A.loading) return;
   A.loading = true;
   fetch(A.dir + '/frames.json').then((r) => r.json()).then((man) => {
-    A.cycle = man.cycle; A.cx = man.cx || 0.5; A.dy = man.dy || 0; A.n = man.frames;
+    A.cycle = man.cycle; A.cx = man.cx; A.g = man.g; A.w = man.w; A.h = man.h; A.stand = man.stand; A.n = man.frames;
     return Promise.all(Array.from({ length: man.frames }, (x, i) => new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => res(img);
       img.onerror = rej;
-      img.src = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.png';
+      img.src = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.webp';
     })));
   }).then((frames) => { A.frames = frames; A.loading = false; done(true); })
     .catch(() => { A.loading = false; done(false); });
@@ -143,11 +143,10 @@ function draw(now) {
     const px = cur[IX.pelvis][0], py = cur[IX.pelvis][1];
     const p0 = proj(px, py, 0);      // suelo
     const p1 = proj(px, py, 1700);   // coronilla de pie
-    const k = Math.abs(p1[1] - p0[1]) / fr.height;
-    const dw = fr.width * k, dh = fr.height * k;
-    // dy: en el vídeo el pie en apoyo queda unos píxeles por encima del borde
-    // inferior del recorte; se baja el dibujo para que la pisada toque el suelo.
-    ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] + A1.dy * k - dh, dw, dh);
+    // Los fotogramas ya llevan el rebote y el apoyo del pie respecto al suelo (g = fila del suelo).
+    const k = Math.abs(p1[1] - p0[1]) / A1.stand;
+    const dw = A1.w * k, dh = A1.h * k;
+    ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] - A1.g * dh, dw, dh);
   } else if (s.avatar) {
     // cargando los fotogramas del avatar: no dibujar nada más
   } else {
