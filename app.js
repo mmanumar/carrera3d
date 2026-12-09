@@ -191,6 +191,59 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+function addDisc(path, x, y, r) {
+  path.moveTo(x + r, y);
+  path.arc(x, y, r, 0, Math.PI * 2);
+}
+function addCapsule(path, ax, ay, bx, by, r1, r2 = r1) {
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const a1x = ax + nx * r1, a1y = ay + ny * r1;
+  const a2x = ax - nx * r1, a2y = ay - ny * r1;
+  const b1x = bx + nx * r2, b1y = by + ny * r2;
+  const b2x = bx - nx * r2, b2y = by - ny * r2;
+  const angAB = Math.atan2(by - ay, bx - ax);
+  const angBA = angAB + Math.PI;
+  path.moveTo(a1x, a1y);
+  path.lineTo(b1x, b1y);
+  path.arc(bx, by, r2, angAB - Math.PI / 2, angAB + Math.PI / 2);
+  path.lineTo(a2x, a2y);
+  path.arc(ax, ay, r1, angBA - Math.PI / 2, angBA + Math.PI / 2);
+  path.closePath();
+}
+function buildNearLegMask(proj, scale) {
+  // En vista lateral el lado izquierdo (L) es el cercano a la cámara.
+  // Redibujamos esta pierna por encima para que oculte a la lejana (R) cuando se crucen.
+  const hip = cur[IX.hipL], knee = cur[IX.kneeL], ank = cur[IX.ankL], heel = cur[IX.heelL], toe = cur[IX.toeL];
+  const h = proj(hip[0], hip[1], hip[2]);
+  const k = proj(knee[0], knee[1], knee[2]);
+  const a = proj(ank[0], ank[1], ank[2]);
+  const he = proj(heel[0], heel[1], heel[2]);
+  const t = proj(toe[0], toe[1], toe[2]);
+  const mask = new Path2D();
+  const thighR = Math.max(8, scale * 42);
+  const shankR = Math.max(7, scale * 34);
+  const footR = Math.max(6, scale * 24);
+  addCapsule(mask, h[0], h[1], k[0], k[1], thighR, shankR);
+  addCapsule(mask, k[0], k[1], a[0], a[1], shankR, shankR * 0.92);
+  addCapsule(mask, a[0], a[1], t[0], t[1], footR * 0.9, footR);
+  addCapsule(mask, a[0], a[1], he[0], he[1], footR * 0.85, footR * 0.9);
+  addCapsule(mask, he[0], he[1], t[0], t[1], footR * 0.65, footR * 0.75);
+  addDisc(mask, h[0], h[1], thighR * 0.95);
+  addDisc(mask, k[0], k[1], shankR * 1.02);
+  addDisc(mask, a[0], a[1], footR * 1.05);
+  return mask;
+}
+function drawAvatarWithOcclusion(fr, dx, dy, dw, dh, proj, scale) {
+  ctx.drawImage(fr, dx, dy, dw, dh);
+  const mask = buildNearLegMask(proj, scale);
+  ctx.save();
+  ctx.clip(mask);
+  ctx.drawImage(fr, dx, dy, dw, dh);
+  ctx.restore();
+}
+
 function draw(now) {
   const s = st; const dt = Math.max(0, Math.min(s.avatar ? 0.25 : 0.05, (now - last) / 1000)); last = now;
   if (!s.paused && !document.hidden) s.t += dt * s.speed;
@@ -238,7 +291,8 @@ function draw(now) {
     // Los fotogramas ya llevan el rebote y el apoyo del pie respecto al suelo (g = fila del suelo).
     const k = Math.abs(p1[1] - p0[1]) / A1.stand;
     const dw = A1.w * k, dh = A1.h * k;
-    ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] - A1.g * dh, dw, dh);
+    const dx = p0[0] - A1.cx * dw, dy = p0[1] - A1.g * dh;
+    drawAvatarWithOcclusion(fr, dx, dy, dw, dh, proj, k);
   } else {
     // Esqueleto también como vista provisional durante la carga del avatar.
     // segments sorted by depth (far first)
