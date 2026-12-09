@@ -51,8 +51,8 @@ function updateHUD() {
 // al 2 se le quitó la cinta de correr), sincronizados con el ciclo de zancada del
 // mocap (0,704 s a x1). Sustituyen al recorte por piezas, que se veía mal.
 const AV = {
-  1: { dir: 'avatar1run', frames: null, n: 0, cycle: 0.704, cx: 0.5, loading: false },
-  2: { dir: 'avatar2run', frames: null, n: 0, cycle: 0.704, cx: 0.5, loading: false },
+  1: { dir: 'avatar1run', frames: null, n: 0, cycle: 0.704, cx: 0.5, dy: 0, loading: false },
+  2: { dir: 'avatar2run', frames: null, n: 0, cycle: 0.704, cx: 0.5, dy: 0, loading: false },
 };
 function loadAvatar(n, done) {
   const A = AV[n];
@@ -60,7 +60,7 @@ function loadAvatar(n, done) {
   if (A.loading) return;
   A.loading = true;
   fetch(A.dir + '/frames.json').then((r) => r.json()).then((man) => {
-    A.cycle = man.cycle; A.cx = man.cx || 0.5; A.n = man.frames;
+    A.cycle = man.cycle; A.cx = man.cx || 0.5; A.dy = man.dy || 0; A.n = man.frames;
     return Promise.all(Array.from({ length: man.frames }, (x, i) => new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => res(img);
@@ -145,7 +145,9 @@ function draw(now) {
     const p1 = proj(px, py, 1700);   // coronilla de pie
     const k = Math.abs(p1[1] - p0[1]) / fr.height;
     const dw = fr.width * k, dh = fr.height * k;
-    ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] - dh, dw, dh);
+    // dy: en el vídeo el pie en apoyo queda unos píxeles por encima del borde
+    // inferior del recorte; se baja el dibujo para que la pisada toque el suelo.
+    ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] + A1.dy * k - dh, dw, dh);
   } else if (s.avatar) {
     // cargando los fotogramas del avatar: no dibujar nada más
   } else {
