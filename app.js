@@ -25,6 +25,8 @@ function pose(t, out) {
 const st = { yaw: 38, pitch: 14, speed: 0.25, paused: false, auto: false, t: 0, drag: false, lx: 0, ly: 0, zoom: 1, avatar: 0 };
 let currentView = '3/4';
 let savedView = null;
+// Conserva el rig exacto como modo inicial; las secuencias aprobadas son optativas.
+let approvedMode = false;
 
 const wrap = document.getElementById('rv-wrap');
 const canvas = document.getElementById('rv-canvas');
@@ -45,27 +47,32 @@ function updateHUD() {
   document.getElementById('btn-av2').setAttribute('aria-pressed', String(st.avatar === 2));
   document.getElementById('btn-skeleton').setAttribute('aria-pressed', String(st.avatar === 0));
   wrap.classList.toggle('avatar-on', st.avatar !== 0);
+  const toggle = document.getElementById('btn-approved');
+  toggle.setAttribute('aria-pressed', String(approvedMode));
+  toggle.textContent = approvedMode ? 'Diseño aprobado (activo)' : 'Diseño aprobado (prueba)';
+  document.getElementById('rv-approved-note').hidden = !(st.avatar && approvedMode);
   canvas.setAttribute('aria-label', st.avatar ? 'Avatar decorativo de perfil' : 'Esqueleto 3D de la corredora en movimiento');
 }
 
 // Avatares decorativos: rig texturizado sobre la misma pose(t), sin reloj independiente.
 // La pierna R lejana se compone antes de la L cercana. No se cargan los WebP antiguos.
-const AV = {1: {rig: null}, 2: {rig: null}};
+const AV = {1: {rig: null, approved: null}, 2: {rig: null, approved: null}};
 const statusLabel = document.getElementById('rv-status');
 let avatarJob = null;
 
 function stopAvatarLoad() {
   if (avatarJob) { const job = avatarJob; avatarJob = null; job.controller.abort(); }
-  for (const A of Object.values(AV)) { AvatarRig.dispose(A.rig); A.rig = null; }
+  for (const A of Object.values(AV)) { AvatarRig.dispose(A.rig); A.rig = null; AvatarApproved.dispose(A.approved); A.approved = null; }
 }
 async function loadAvatar(n, job) {
-  const rig = await AvatarRig.load(n, job.controller.signal);
-  if (avatarJob !== job || job.controller.signal.aborted) { AvatarRig.dispose(rig); return; }
-  AV[n].rig = rig; avatarJob = null;
+  const engine = job.approved ? AvatarApproved : AvatarRig;
+  const asset = await engine.load(n, job.controller.signal);
+  if (avatarJob !== job || job.controller.signal.aborted) { engine.dispose(asset); return; }
+  AV[n][job.approved ? 'approved' : 'rig'] = asset; avatarJob = null;
   statusLabel.textContent = '';
 }
-function setAvatar(n) {
-  if (n === st.avatar) n = 0;
+function setAvatar(n, reload = false) {
+  if (!reload && n === st.avatar) n = 0;
   stopAvatarLoad();
   statusLabel.textContent = '';
   resetPointers();
@@ -82,7 +89,7 @@ function setAvatar(n) {
   st.yaw = VIEWS.Lateral[0]; st.pitch = VIEWS.Lateral[1]; st.auto = false; currentView = 'Lateral';
   updateHUD(); resize();
   statusLabel.textContent = 'Cargando Avatar ' + n + '…';
-  const job = { controller: new AbortController() };
+  const job = { controller: new AbortController(), approved: approvedMode };
   avatarJob = job;
   loadAvatar(n, job).catch((error) => {
     if (avatarJob !== job) return;
@@ -146,7 +153,9 @@ function draw(now) {
   // shadow
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
   for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  if (s.avatar && AV[s.avatar].rig) {
+  if (s.avatar && AV[s.avatar].approved) {
+    AvatarApproved.draw(ctx, AV[s.avatar].approved, s.t, RUNNER.f.length / RUNNER.hz, W, H, sc);
+  } else if (s.avatar && AV[s.avatar].rig) {
     // Proyección de los mismos 22 puntos usados en el modo esqueleto.
     const P = Object.fromEntries(RUNNER.names.map((name, i) => [name, proj(...cur[i])]));
     AvatarRig.draw(ctx, AV[s.avatar].rig, P, sc);
@@ -232,6 +241,10 @@ document.getElementById('btn-auto').addEventListener('click', () => { if (st.ava
 document.getElementById('btn-av1').addEventListener('click', () => setAvatar(1));
 document.getElementById('btn-av2').addEventListener('click', () => setAvatar(2));
 document.getElementById('btn-skeleton').addEventListener('click', () => setAvatar(0));
+document.getElementById('btn-approved').addEventListener('click', () => {
+  approvedMode = !approvedMode;
+  if (st.avatar) setAvatar(st.avatar, true); else updateHUD();
+});
 document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(st.zoom / 1.25));
 document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(st.zoom * 1.25));
 document.getElementById('btn-zoom-reset').addEventListener('click', () => setZoom(1));
