@@ -25,6 +25,11 @@
   #btn-plus { right: 12px; }
   #rv-speed { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 18px; font-weight: 600; background: rgba(13,16,21,0.6); padding: 4px 12px; border-radius: 999px; pointer-events: none; }
   #rv-wrap.avatar-on [data-view], #rv-wrap.avatar-on #btn-auto { display: none; }
+  #rv-wrap.avatar-on #rv-canvas { cursor: default; }
+  #rv-status { color: var(--ink2); font-size: 14px; margin: 0; }
+  #rv-status:empty { display: none; }
+  .rv-btn { touch-action: manipulation; }
+  .rv-btn:focus-visible, .rv-pm:focus-visible { outline: 2px solid #22c7e6; outline-offset: 3px; }
   section { background: var(--panel); border: 1px solid var(--hairline); border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; }
   section h2 { font-size: 17px; margin: 0 0 8px; }
   dl { margin: 0; }
@@ -63,20 +68,29 @@
       <button type="button" class="rv-btn" data-speed="0.1">x0,1</button>
       <button type="button" class="rv-btn" data-speed="0.25">x0,25</button>
       <button type="button" class="rv-btn" data-speed="0.5">x0,5</button>
-      <button type="button" class="rv-btn" data-speed="1">Real</button>
+      <button type="button" class="rv-btn" data-speed="1">Real (x1)</button>
       <button type="button" class="rv-btn" id="btn-auto">Girar sola</button>
+    </div>
+    <div class="rv-row" role="group" aria-label="Zoom">
+      <button type="button" class="rv-btn" id="btn-zoom-out" aria-label="Alejar">Zoom −</button>
+      <button type="button" class="rv-btn" id="btn-zoom-in" aria-label="Acercar">Zoom +</button>
+      <button type="button" class="rv-btn" id="btn-zoom-reset">Restablecer zoom</button>
+    </div>
+    <div class="rv-row" role="group" aria-label="Modo de representación">
+      <button type="button" class="rv-btn" id="btn-skeleton">Esqueleto</button>
       <button type="button" class="rv-btn" id="btn-av1">Avatar 1</button>
       <button type="button" class="rv-btn" id="btn-av2">Avatar 2</button>
     </div>
+    <p id="rv-status" role="status" aria-live="polite"></p>
   </div>
 
   <section>
     <h2>Cómo se maneja</h2>
     <dl>
       <dt>Girar</dt><dd>Arrastra con un dedo a derecha o izquierda para dar vueltas alrededor de la figura, y arriba o abajo para subir o bajar la cámara.</dd>
-      <dt>Zoom</dt><dd>Pellizca con dos dedos: al abrirlos la figura crece, al cerrarlos se reduce. En ordenador, la rueda del ratón.</dd>
-      <dt>Botones</dt><dd>+ y &minus; sobre la imagen suben y bajan la velocidad. Debajo, vistas fijas (lateral, frontal, trasera, cenital), pausa, velocidades fijas y giro automático.</dd>
-      <dt>Avatar 1 y Avatar 2</dt><dd>Cada avatar es una ilustración limpia de perfil, recortada sin fondo y movida hueso a hueso con los ángulos reales de la captura. Con avatar la vista queda fija de lado. Siguen el zoom (pellizco) y la velocidad. Pulsa el mismo botón otra vez para volver al esqueleto.</dd>
+      <dt>Zoom</dt><dd>Pellizca con dos dedos, usa la rueda del ratón o los botones de zoom. Disponible en todos los modos.</dd>
+      <dt>Botones</dt><dd>+ y &minus; sobre la imagen suben y bajan la velocidad. Debajo, vistas fijas, pausa, velocidades fijas y giro automático (solo esqueleto).</dd>
+      <dt>Avatar 1 y Avatar 2</dt><dd>Ilustraciones de perfil, recortadas sin fondo y animadas a partir de los ángulos de la captura. La vista lateral queda fija, sin arrastre ni giro automático. Se mantienen zoom, velocidad y pausa. Durante la carga se muestra provisionalmente el esqueleto lateral. Pulsa el mismo avatar otra vez o Esqueleto para volver, incluso durante la carga. Los avatares son decorativos, no son dato de captura.</dd>
       <dt>Colores</dt><dd>Lado derecho en cian, lado izquierdo en naranja, tronco y cabeza en blanco.</dd>
     </dl>
   </section>
@@ -98,6 +112,6 @@
   </footer>
 </main>
 <script src="runner-data.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=avatar-controls-2"></script>
 </body>
 </html>
