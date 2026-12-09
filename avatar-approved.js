@@ -54,15 +54,16 @@ const AvatarApproved = (() => {
     const phase=((t%duration)+duration)%duration/duration;
     return Math.min(count-1,Math.floor(phase*count));
   }
-  function draw(ctx,a,t,duration,W,H,sc) {
-    // Un bucle de 12 dibujos se normaliza al tiempo completo del ensayo.
-    // No se interpola la anatomía ni se afirma sincronía de fase.
-    const im=a.images[frameIndex(t,duration,a.images.length)];
+  function draw(ctx,a,t,W,H,sc) {
+    // Ritmo de los vídeos aprobados: duración original de cada fotograma (mujer 240 ms, hombre 120 ms),
+    // escalada por el reloj de reproducción (velocidad y pausa). No hay sincronía con el mocap.
+    const durations=a.m.originalFrameDurationsMs||[];
+    const total=durations.reduce((x,y)=>x+y,0)/1000;
+    const im=a.images[frameIndex(t,total>0?total:a.images.length*0.12,a.images.length)];
     const k=1700*sc/a.m.standingPixels;
     ctx.save();
-    // Fondo claro común: el máster femenino es opaco, no se elimina su fondo
-    // por umbral para no destruir la camiseta blanca ni modificar sus píxeles.
-    ctx.fillStyle='#fafafa';ctx.fillRect(0,0,W,H);
+    // Fondo del visor (oscuro): los fotogramas son transparentes. Los de la mujer se recortaron
+    // del fondo claro original; los originales están en approved-avatars/2/original-fondo-claro/.
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const floor=H*.52+900*sc;
     ctx.drawImage(im,W/2-a.m.width*k/2,floor-a.m.ground*k,a.m.width*k,a.m.height*k);

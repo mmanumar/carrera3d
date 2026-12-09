@@ -13,7 +13,7 @@ Visor 3D interactivo de una corredora, con datos reales de captura de movimiento
 - **Carga:** se cargan únicamente las 11 texturas del avatar seleccionado y su manifiesto, con cancelación y retorno al esqueleto si falla. Los antiguos WebP se conservan como respaldo, sin cargarse en este modo.
 - **Tiempo:** un reloj común de tiempo transcurrido para ambas representaciones; el bucle consta de 273 muestras a 125 Hz (2,184 s). El render puede omitir imágenes en un dispositivo lento, pero no cambia la velocidad de la simulación. La pestaña oculta no acumula tiempo.
 
-- **Diseño aprobado (prueba):** opción visual alternativa, desactivada inicialmente. Reproduce los 12 fotogramas de cada máster aprobado, conservados byte a byte en `approved-avatars/masters/`. Los PNG se extraen sin modificar los píxeles. La duración del bucle se normaliza a 2,184 s con el reloj existente; no equivale a sincronización articular ni de fase. Fondo claro para no recortar la ropa blanca del Avatar 2. Al desactivar la opción se recupera el rig anterior. No es dato de captura.
+- **Diseño aprobado:** modo inicial. Reproduce los 12 fotogramas de cada máster aprobado (`approved-avatars/`, máster GIF original en `masters/`) a su ritmo original (mujer 240 ms, hombre 120 ms por imagen), escalado por la velocidad y la pausa, sobre el fondo del visor. Los fotogramas de la mujer se recortaron del fondo claro original (conservado en `approved-avatars/2/original-fondo-claro/`). No es captura de movimiento ni está sincronizado con las articulaciones. El botón «Diseño aprobado» vuelve al rig texturizado, que sí sigue el mocap.
 
 ## Datos
 

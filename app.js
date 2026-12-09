@@ -25,8 +25,8 @@ function pose(t, out) {
 const st = { yaw: 38, pitch: 14, speed: 0.25, paused: false, auto: false, t: 0, drag: false, lx: 0, ly: 0, zoom: 1, avatar: 0 };
 let currentView = '3/4';
 let savedView = null;
-// Conserva el rig exacto como modo inicial; las secuencias aprobadas son optativas.
-let approvedMode = false;
+// Las secuencias aprobadas por Manu son el modo inicial; el rig sigue disponible con el botón.
+let approvedMode = true;
 
 const wrap = document.getElementById('rv-wrap');
 const canvas = document.getElementById('rv-canvas');
@@ -151,10 +151,11 @@ function draw(now) {
     ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.moveTo(c[0], c[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '11px system-ui, sans-serif'; ctx.fillText('dirección de carrera', Math.min(Math.max(b[0] - 40, 6), W - 120), Math.min(Math.max(b[1] + 16, 14), H - 8)); }
   // shadow
+  const showShadow = !(s.avatar && AV[s.avatar].approved); // la sombra del esqueleto no corresponde a los dibujos
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
-  for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  if (showShadow) for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
   if (s.avatar && AV[s.avatar].approved) {
-    AvatarApproved.draw(ctx, AV[s.avatar].approved, s.t, RUNNER.f.length / RUNNER.hz, W, H, sc);
+    AvatarApproved.draw(ctx, AV[s.avatar].approved, s.t, W, H, sc);
   } else if (s.avatar && AV[s.avatar].rig) {
     // Proyección de los mismos 22 puntos usados en el modo esqueleto.
     const P = Object.fromEntries(RUNNER.names.map((name, i) => [name, proj(...cur[i])]));

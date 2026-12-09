@@ -23,51 +23,52 @@
   "files": [
     {
       "file": "f01.png",
-      "sha256": "f7c212c46271330974e2662d36fbd23db6a3e01fe437f89e4a230af8691f4b78"
+      "sha256": "49933e1c75e7e574f173ded977485b32dee8c522f1588a213baeecb8cee5b5f1"
     },
     {
       "file": "f02.png",
-      "sha256": "00134f0edb65a141ba2750695a95afd1d00a080ccc2e40c5f096754c426832a5"
+      "sha256": "07bcf288a8fd22c9d74f8054e6712f4366bef08a30bb086ca105d307c18e0e5b"
     },
     {
       "file": "f03.png",
-      "sha256": "ff0a451df209f601877070ea2b322a06ace31a1743ff9f61d1829ba63defc477"
+      "sha256": "a66dbcb6b1cbd93e0b7943b9d3d388558cc050b2de6e9227e6f705918946f39c"
     },
     {
       "file": "f04.png",
-      "sha256": "f7bf8d47d6fc1b178a4e758fc971acc14fb9441f9c614f05a8846c36186cab97"
+      "sha256": "4e855cc54a053a55eccf0e3b2770892cfbeb0777fef5edf0b634f3df40b841fe"
     },
     {
       "file": "f05.png",
-      "sha256": "edae30ae9aa6e463b12b82a986e1592e8eb3f7072ecca434227fb7b45b317eec"
+      "sha256": "3f396c181ed9d441bad5f7bb2799160939bb45a7fc2a2f0bb200ddcd5842de84"
     },
     {
       "file": "f06.png",
-      "sha256": "a0d834af9d615322b0de42d257ab3a26d1f4a1a01558fa83ea6798a014db93db"
+      "sha256": "1362d8dc2b21507e1c8a7c35a64e4e3eed93356ea0bdfc6eafd78d3a9a87345f"
     },
     {
       "file": "f07.png",
-      "sha256": "9e9f1c9e78017278289ab368532acb5797af810777667984e21ad1ecd8ad9389"
+      "sha256": "155b312b65977343e4dff9541d02bb07b8a127d575c9e106a8dd0037d02382eb"
     },
     {
       "file": "f08.png",
-      "sha256": "0b3d04f1d12ce73015c12798a93f7d3bfc8d88be3aa58d7b898a877961c1bc1b"
+      "sha256": "9febf9c5e705fdee8459551860f1fd5d887349680fba9d2037db548062147817"
     },
     {
       "file": "f09.png",
-      "sha256": "19aa286c7d14277ea90b2b135f584d42ad17f422503ff1e4777203bc265c0879"
+      "sha256": "84edde61dd43c96672f96cc46e4b54bae5bf9926c425960b7bcea13b684a9b92"
     },
     {
       "file": "f10.png",
-      "sha256": "cb7180b384383f9686902177ca4139b8cdcd28621c5918b0fd46b26e5bf978b6"
+      "sha256": "a5f432ff02c79c74ebcbe462c3e891a58262b2efeb6d082a6d7b53ba0a0fcbfe"
     },
     {
       "file": "f11.png",
-      "sha256": "d9800392ab4e5476b78ac51ad27612db5897a8c501f5aebbf011eb5d9eaffd2f"
+      "sha256": "08fb7a712930bb92137e02c6694dcc0ff2c87e142eb6625cca5e02a0641d0ac4"
     },
     {
       "file": "f12.png",
-      "sha256": "dd59d711c41000d0dd6a99068c420d8304c34615d1b0e23cb1d44517524f75ac"
+      "sha256": "bb64c9812a998f0115db39633f7aff6be3f7d87db5cc5ba8c4d1a0e7bee2c2cd"
     }
-  ]
+  ],
+  "nota": "Fotogramas recortados del fondo claro (RGBA transparente). Originales con fondo claro y sus hashes en original-fondo-claro/."
 }

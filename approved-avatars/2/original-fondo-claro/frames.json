@@ -1,0 +1,73 @@
+{
+  "avatar": 2,
+  "frames": 12,
+  "width": 362,
+  "height": 362,
+  "ground": 362,
+  "standingPixels": 350,
+  "originalFrameDurationsMs": [
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240
+  ],
+  "masterSha256": "b53c69be9ad95cbc611c901228a135604509cd14198de63319a6e1e02086fbff",
+  "files": [
+    {
+      "file": "f01.png",
+      "sha256": "f7c212c46271330974e2662d36fbd23db6a3e01fe437f89e4a230af8691f4b78"
+    },
+    {
+      "file": "f02.png",
+      "sha256": "00134f0edb65a141ba2750695a95afd1d00a080ccc2e40c5f096754c426832a5"
+    },
+    {
+      "file": "f03.png",
+      "sha256": "ff0a451df209f601877070ea2b322a06ace31a1743ff9f61d1829ba63defc477"
+    },
+    {
+      "file": "f04.png",
+      "sha256": "f7bf8d47d6fc1b178a4e758fc971acc14fb9441f9c614f05a8846c36186cab97"
+    },
+    {
+      "file": "f05.png",
+      "sha256": "edae30ae9aa6e463b12b82a986e1592e8eb3f7072ecca434227fb7b45b317eec"
+    },
+    {
+      "file": "f06.png",
+      "sha256": "a0d834af9d615322b0de42d257ab3a26d1f4a1a01558fa83ea6798a014db93db"
+    },
+    {
+      "file": "f07.png",
+      "sha256": "9e9f1c9e78017278289ab368532acb5797af810777667984e21ad1ecd8ad9389"
+    },
+    {
+      "file": "f08.png",
+      "sha256": "0b3d04f1d12ce73015c12798a93f7d3bfc8d88be3aa58d7b898a877961c1bc1b"
+    },
+    {
+      "file": "f09.png",
+      "sha256": "19aa286c7d14277ea90b2b135f584d42ad17f422503ff1e4777203bc265c0879"
+    },
+    {
+      "file": "f10.png",
+      "sha256": "cb7180b384383f9686902177ca4139b8cdcd28621c5918b0fd46b26e5bf978b6"
+    },
+    {
+      "file": "f11.png",
+      "sha256": "d9800392ab4e5476b78ac51ad27612db5897a8c501f5aebbf011eb5d9eaffd2f"
+    },
+    {
+      "file": "f12.png",
+      "sha256": "dd59d711c41000d0dd6a99068c420d8304c34615d1b0e23cb1d44517524f75ac"
+    }
+  ]
+}
