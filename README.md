@@ -7,9 +7,10 @@ Visor 3D interactivo de una corredora, con datos reales de captura de movimiento
 ## Uso
 
 - **Girar:** arrastra con un dedo (o el ratón) a derecha/izquierda para rodear la figura, y arriba/abajo para subir o bajar la cámara.
-- **Zoom:** pellizco con dos dedos (abrir acerca, cerrar aleja); rueda del ratón en ordenador.
-- **Velocidad:** botones grandes **+** y **−** sobre la imagen; también velocidades fijas (x0,1 a Real), pausa y giro automático.
-- **Avatar 1 / Avatar 2:** las dos ilustraciones limpias de perfil que aportó Manu (hombre y mujer), recortadas sin fondo y deformadas hueso a hueso con los ángulos reales del mocap en vista lateral. Se generan offline en 72 fotogramas por ciclo de zancada (carpetas `avatar1v2/` y `avatar2v2/`, WebP con transparencia y `frames.json`). Pulsar el mismo botón otra vez vuelve a las líneas. Con avatar la vista queda fija en Lateral; se mantienen zoom, velocidad y pausa. El avatar es decorativo, no dato de captura.
+- **Zoom:** pellizco con dos dedos, rueda del ratón o botones de zoom (0,5 a 4); disponible en todos los modos.
+- **Velocidad:** botones grandes **+** y **−** sobre la imagen; también velocidades fijas (x0,1 a x1) y pausa. Giro automático solo en modo esqueleto.
+- **Avatar 1 / Avatar 2:** las dos ilustraciones limpias de perfil que aportó Manu (hombre y mujer), recortadas sin fondo y deformadas hueso a hueso con los ángulos reales del mocap en vista lateral. Se generan offline en 72 fotogramas por ciclo de zancada (carpetas `avatar1v2/` y `avatar2v2/`, WebP con transparencia y `frames.json`). La vista lateral queda fija; se mantienen zoom, velocidad y pausa. Pulsar el mismo avatar otra vez o Esqueleto restaura la cámara anterior, incluso durante la carga. El avatar es decorativo, no dato de captura.
+- **Carga:** se carga únicamente el avatar elegido, con tres solicitudes concurrentes y cancelación al cambiar de modo. Se muestra el esqueleto lateral mientras se prepara la secuencia; si hay un error se recupera el esqueleto y se puede reintentar. En móvil se reduce la resolución de la copia en memoria (75 %, o 50 % si el navegador informa de 2 GB de RAM o menos); los archivos originales y los 72 fotogramas no cambian. Esto puede reducir la nitidez con zoom alto.
 
 ## Datos
 
