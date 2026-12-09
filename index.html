@@ -81,10 +81,6 @@
       <button type="button" class="rv-btn" id="btn-av1">Avatar 1</button>
       <button type="button" class="rv-btn" id="btn-av2">Avatar 2</button>
     </div>
-    <div class="rv-row" role="group" aria-label="Representación del avatar">
-      <button type="button" class="rv-btn" id="btn-approved" aria-pressed="true">Diseño aprobado (activo)</button>
-    </div>
-    <p id="rv-approved-note" class="nota" hidden>Diseño aprobado: 12 imágenes por avatar a su ritmo original (mujer 240 ms, hombre 120 ms por imagen, escalado por la velocidad elegida). No reproducen las articulaciones ni las fases del mocap. Pulsa «Diseño aprobado» otra vez para ver el rig sincronizado.</p>
     <p id="rv-status" role="status" aria-live="polite"></p>
   </div>
 
@@ -94,8 +90,7 @@
       <dt>Girar</dt><dd>Arrastra con un dedo a derecha o izquierda para dar vueltas alrededor de la figura, y arriba o abajo para subir o bajar la cámara.</dd>
       <dt>Zoom</dt><dd>Pellizca con dos dedos, usa la rueda del ratón o los botones de zoom. Disponible en todos los modos.</dd>
       <dt>Botones</dt><dd>+ y &minus; sobre la imagen suben y bajan la velocidad. Debajo, vistas fijas, pausa, velocidades fijas y giro automático (solo esqueleto).</dd>
-      <dt>Avatar 1 y Avatar 2</dt><dd>Ilustraciones de perfil animadas mediante las mismas posiciones articulares y el mismo reloj de la captura que el esqueleto. En la vista lateral la pierna izquierda permanece delante de la derecha; se ajusta únicamente el cuello visual. La vista lateral queda fija, sin arrastre ni giro automático. Se mantienen zoom, velocidad y pausa. Durante la carga se muestra provisionalmente el esqueleto lateral. Pulsa el mismo avatar otra vez o Esqueleto para volver, incluso durante la carga. Los avatares son decorativos, no son dato de captura.</dd>
-      <dt>Diseño aprobado</dt><dd>Es el modo inicial: secuencias de 12 imágenes aprobadas, generadas por IA, sobre el fondo del visor. Comparten los controles de velocidad, pausa y zoom, pero no siguen las articulaciones reales. El botón vuelve al rig sincronizado con el mocap.</dd>
+      <dt>Avatar 1 y Avatar 2</dt><dd>Muestran los fotogramas extraídos de sus MP4, de perfil hacia la izquierda y con fondo blanco. Cada ciclo contiene 273 muestras y dura 2,184 s a velocidad real. Puedes cambiar la velocidad, hacer zoom o pausar. Pulsa Esqueleto para volver a la vista 3D.</dd>
       <dt>Colores</dt><dd>Lado derecho en cian, lado izquierdo en naranja, tronco y cabeza en blanco.</dd>
     </dl>
   </section>
@@ -117,8 +112,6 @@
   </footer>
 </main>
 <script src="runner-data.js"></script>
-<script src="avatar-rig.js?v=rig-mocap-1"></script>
-<script src="avatar-approved.js?v=approved-1"></script>
-<script src="app.js?v=approved-1"></script>
+<script src="app.js?v=mp4-frames-2"></script>
 </body>
 </html>

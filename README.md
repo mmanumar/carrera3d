@@ -9,11 +9,9 @@ Visor 3D interactivo de una corredora, con datos reales de captura de movimiento
 - **Girar:** arrastra con un dedo (o el ratón) a derecha/izquierda para rodear la figura, y arriba/abajo para subir o bajar la cámara.
 - **Zoom:** pellizco con dos dedos, rueda del ratón o botones de zoom (0,5 a 4); disponible en todos los modos.
 - **Velocidad:** botones grandes **+** y **−** sobre la imagen; también velocidades fijas (x0,1 a x1) y pausa. Giro automático solo en modo esqueleto.
-- **Avatar 1 / Avatar 2:** ilustraciones de perfil de Manu con piezas texturizadas en `rig-assets/`. `avatar-rig.js` usa directamente los 22 puntos interpolados de `pose(t)` y la proyección lateral del visor. Las extremidades derechas se dibujan detrás y las izquierdas delante; no hay ciclo decorativo independiente. Solo se eleva gráficamente la cabeza y se ajusta el cuello, sin modificar los datos. La vista lateral queda fija; se mantienen zoom, velocidad y pausa. Pulsa el mismo avatar otra vez o Esqueleto para recuperar la cámara anterior. Los avatares son decorativos, no dato de captura.
-- **Carga:** se cargan únicamente las 11 texturas del avatar seleccionado y su manifiesto, con cancelación y retorno al esqueleto si falla. Los antiguos WebP se conservan como respaldo, sin cargarse en este modo.
-- **Tiempo:** un reloj común de tiempo transcurrido para ambas representaciones; el bucle consta de 273 muestras a 125 Hz (2,184 s). El render puede omitir imágenes en un dispositivo lento, pero no cambia la velocidad de la simulación. La pestaña oculta no acumula tiempo.
-
-- **Diseño aprobado:** modo inicial. Reproduce los 12 fotogramas de cada máster aprobado (`approved-avatars/`, máster GIF original en `masters/`) a su ritmo original (mujer 240 ms, hombre 120 ms por imagen), escalado por la velocidad y la pausa, sobre el fondo del visor. Los fotogramas de la mujer se recortaron del fondo claro original (conservado en `approved-avatars/2/original-fondo-claro/`). No es captura de movimiento ni está sincronizado con las articulaciones. El botón «Diseño aprobado» vuelve al rig texturizado, que sí sigue el mocap.
+- **Avatar 1 / Avatar 2:** muestran los fotogramas extraídos de los MP4 de `avatar-videos/`, sobre fondo blanco y con cámara lateral fija. Cada archivo contiene las 273 muestras a 125 fps y dura 2,184 s. A ×0,25 el ciclo dura 8,736 s.
+- **Controles:** la velocidad y la pausa se aplican al reproductor. El zoom escala el fotograma de forma uniforme. Al cambiar de representación se conserva la fase del ciclo y al volver al esqueleto se recupera la cámara anterior.
+- **Reproducción:** sirve el directorio por HTTP (por ejemplo, `python3 -m http.server 3000`). El visor de avatares usa hojas JPEG y funciona sin decodificación H.264. La cadencia visible depende de la pantalla.
 
 ## Datos
 
@@ -28,5 +26,18 @@ izquierda calculadas/estimadas (la página lo detalla).
 
 ## Técnica
 
-Sin librerías: `index.html` + `app.js` (renderer 3D propio sobre canvas 2D) +
-`runner-data.js` (datos) + `avatar-rig.js` (capas y deformación 2D) + `avatar-approved.js` (prueba de secuencias gráficas). Nada se envía desde la página.
+Sin librerías: `index.html` y `app.js` contienen el visor. El esqueleto se obtiene de
+`runner-data.js` y los avatares dibujan las hojas JPEG de `avatar-videos/frames/` en el lienzo. Para regenerarlas desde
+los MP4 originales, ejecuta desde la raíz del proyecto:
+
+```sh
+mkdir -p avatar-videos/frames
+for avatar in 1 2; do
+  ffmpeg -i "avatar-videos/avatar_${avatar}_1x_real.mp4" \
+    -vf "crop=576:912:316:72,scale=288:456:flags=lanczos" \
+    -frames:v 1 -q:v 3 "avatar-videos/frames/avatar_${avatar}_poster.jpg"
+  ffmpeg -i "avatar-videos/avatar_${avatar}_1x_real.mp4" \
+    -vf "crop=576:912:316:72,scale=288:456:flags=lanczos,tile=6x4:nb_frames=24:color=white" \
+    -fps_mode passthrough -q:v 7 -start_number 0 "avatar-videos/frames/avatar_${avatar}_%02d.jpg"
+done
+```
