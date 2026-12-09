@@ -46,18 +46,33 @@ function updateHUD() {
   wrap.classList.toggle('avatar-on', st.avatar !== 0);
 }
 
-// Avatares: ilustración 2D recortada en piezas que siguen cada hueso del esqueleto.
-// En modo avatar la vista queda fija en Lateral (a petición del usuario): el dibujo
-// es frontal y al girar se movía de forma extraña.
+// Avatares: en modo avatar la vista queda fija en Lateral (a petición del usuario).
+// Avatar 1: bucle de carrera por fotogramas (del vídeo que envió Manu), sincronizado
+// con el ciclo de zancada del mocap (0,704 s a x1). Sustituye al recorte por piezas,
+// que se veía mal.
+// Avatar 2: ilustración 2D recortada en piezas que siguen cada hueso del esqueleto.
 const AV = {
-  1: { dir: 'avatar1', parts: null, loading: false },
+  1: { dir: 'avatar1run', sprite: true, frames: null, n: 0, cycle: 0.704, cx: 0.5, loading: false },
   2: { dir: 'avatar2', parts: null, loading: false },
 };
 function loadAvatar(n, done) {
   const A = AV[n];
-  if (A.parts) { done(true); return; }
+  if (A.parts || A.frames) { done(true); return; }
   if (A.loading) return;
   A.loading = true;
+  if (A.sprite) {
+    fetch(A.dir + '/frames.json').then((r) => r.json()).then((man) => {
+      A.cycle = man.cycle; A.cx = man.cx || 0.5; A.n = man.frames;
+      return Promise.all(Array.from({ length: man.frames }, (x, i) => new Promise((res, rej) => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.onerror = rej;
+        img.src = A.dir + '/f' + String(i + 1).padStart(2, '0') + '.png';
+      })));
+    }).then((frames) => { A.frames = frames; A.loading = false; done(true); })
+      .catch(() => { A.loading = false; done(false); });
+    return;
+  }
   fetch(A.dir + '/parts.json').then((r) => r.json()).then((man) => Promise.all(man.parts.map((p) => new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => res({ img, p1: p.p1, p2: p.p2, j1: p.j1, j2: p.j2 });
@@ -133,7 +148,17 @@ function draw(now) {
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
   for (const [p, q] of SEGS) { const A = cur[IX[p]], B = cur[IX[q]]; const a = proj(A[0], A[1], 0), b = proj(B[0], B[1], 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
   const avParts = s.avatar ? AV[s.avatar].parts : null;
-  if (avParts) {
+  if (s.avatar === 1 && AV[1].frames) {
+    // Avatar 1: fotograma del bucle de carrera, anclado al suelo bajo la pelvis.
+    const A1 = AV[1];
+    const fr = A1.frames[Math.floor((s.t / A1.cycle) * A1.n) % A1.n];
+    const px = cur[IX.pelvis][0], py = cur[IX.pelvis][1];
+    const p0 = proj(px, py, 0);      // suelo
+    const p1 = proj(px, py, 1700);   // coronilla de pie
+    const k = Math.abs(p1[1] - p0[1]) / fr.height;
+    const dw = fr.width * k, dh = fr.height * k;
+    ctx.drawImage(fr, p0[0] - A1.cx * dw, p0[1] - dh, dw, dh);
+  } else if (avParts) {
     // avatar mode: one textured piece per bone, far to near
     const ap = avParts.map((p) => { const A = cur[IX[p.j1]], B = cur[IX[p.j2]]; const a = proj(A[0], A[1], A[2]), b = proj(B[0], B[1], B[2]); return { p, a, b, z: (a[2] + b[2]) / 2 }; });
     ap.sort((m, n) => n.z - m.z);
